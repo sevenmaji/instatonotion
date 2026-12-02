@@ -442,6 +442,13 @@ def run(once):
     except Exception as e:
         log("deleteWebhook :", e)
 
+    try:
+        me = tg("getMe")
+        log(f"Bot @{me.get('username')} ({me.get('first_name')})")
+    except Exception as e:
+        log("getMe :", e)
+    log("ID autorisé :", "oui" if ALLOWED_USER_IDS else "pas encore (le bot répondra ton ID)")
+
     offset = None
     log("Bot démarré", "(une passe)" if once else "(en continu, Ctrl+C pour arrêter)")
     while True:
