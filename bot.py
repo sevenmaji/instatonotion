@@ -398,6 +398,7 @@ def handle_message(msg, ctx):
     chat_id = msg["chat"]["id"]
     user_id = (msg.get("from") or {}).get("id")
     text = msg.get("text") or msg.get("caption") or ""
+    log("Message reçu de", user_id)
 
     if not ALLOWED_USER_IDS:
         reply(chat_id, f"Ton ID Telegram est : {user_id}\n"
