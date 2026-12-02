@@ -429,7 +429,9 @@ def handle_message(msg, ctx):
 def check_config():
     missing = [n for n, v in (("TELEGRAM_BOT_TOKEN", TELEGRAM_TOKEN), ("NOTION_TOKEN", NOTION_TOKEN)) if not v]
     if missing:
-        sys.exit(f"Il manque : {', '.join(missing)} (voir le README)")
+        # Sortie « normale » : pas d'e-mail d'échec de GitHub toutes les 5 min pendant l'installation
+        log(f"Pas encore configuré, il manque : {', '.join(missing)} (voir le README)")
+        sys.exit(0)
 
 
 def run(once):
