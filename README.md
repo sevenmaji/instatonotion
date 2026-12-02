@@ -1,46 +1,58 @@
-# Insta → Notion (bot Telegram)
+# Insta → Notion (bot Telegram @flashyingbot)
 
 Tu envoies un lien Instagram au bot sur Telegram (avec une note si tu veux).
-Le bot crée une carte dans **Pipeline contenu — Personal Brand** avec :
-statut **Idée**, plateforme **Instagram Reel**, la vidéo, le lien, le @compte, les vues et la légende.
-Il te répond avec le lien de la carte.
+Il crée une carte dans **Pipeline contenu — Personal Brand** : statut **Idée**, plateforme **Instagram Reel**,
+la vidéo, le lien, le @compte, les vues et la légende. Puis il te répond avec le lien de la carte.
 
-Tout est gratuit : Telegram, Notion (plan gratuit OK), GitHub Actions (repo public).
+```
+Telegram ──► relais Cloudflare (répond « ⏳ reçu ») ──► GitHub Actions (télécharge, compresse, crée la carte) ──► Notion
+```
 
-## Mise en route
+Tout est gratuit : Telegram, Notion (plan gratuit OK), Cloudflare Workers, GitHub Actions.
 
-1. **Telegram** : ouvre @BotFather → `/newbot` → choisis un nom et un identifiant finissant par `bot` → copie le token.
-2. **Notion** : va sur notion.so/profile/integrations → *Nouvelle intégration* (interne, espace @matteoesd) → copie le *secret*.
-   Puis ouvre la base *Pipeline contenu — Personal Brand* → `•••` → *Connexions* → ajoute ton intégration.
-3. **GitHub** : dans ce repo → *Settings* → *Secrets and variables* → *Actions* → *New repository secret* :
-   - `TELEGRAM_BOT_TOKEN` = le token de BotFather
-   - `NOTION_TOKEN` = le secret de l'intégration Notion
-4. Envoie un message au bot. Dans les 5 à 15 min il te répond ton ID Telegram
-   (ou demande-le tout de suite à @userinfobot). Ajoute-le en secret : `TELEGRAM_ALLOWED_USER_ID`.
-   Seul ce compte peut ensuite utiliser le bot.
-5. Envoie un lien de reel. Pour ne pas attendre : onglet *Actions* → *Insta → Notion* → *Run workflow*.
+## Ce qui est déjà en place
 
-## Avoir le fichier vidéo (et pas juste l'aperçu)
+- Secrets GitHub du repo : `TELEGRAM_BOT_TOKEN`, `NOTION_TOKEN`, `TELEGRAM_ALLOWED_USER_ID`
+- Connexion Notion « Insta → Notion » ouverte sur la base Pipeline contenu
 
-Instagram oblige à être connecté pour télécharger une vidéo. Sans cookies, la carte est créée
-avec le lien et l'aperçu Instagram, mais sans le fichier.
+## Le relais (pour que ça tourne tout seul)
 
-1. Connecte-toi à un **compte Instagram secondaire** dans Chrome ou Firefox (pas ton compte principal :
-   Instagram peut bloquer une session utilisée depuis les serveurs de GitHub).
+**1. Clé GitHub**
+github.com/settings/personal-access-tokens/new
+- Nom : `insta relay` — Expiration : la plus longue possible
+- *Repository access* : **Only select repositories** → `instatonotion`
+- *Permissions* → *Repository permissions* → **Actions : Read and write**
+- *Generate token* → copie la clé (commence par `github_pat_`)
+
+**2. Le relais sur Cloudflare**
+- Crée un compte gratuit sur dash.cloudflare.com (pas de carte bancaire)
+- *Workers & Pages* → *Create* → *Start with Hello World* → nom `insta-relay` → *Deploy*
+- *Edit code* → efface tout → colle le contenu de `relay/worker.js` → *Deploy*
+- Retour au Worker → *Settings* → *Variables and Secrets* → *Add*, type **Secret**, trois fois :
+  - `TELEGRAM_BOT_TOKEN` = le token de BotFather
+  - `GITHUB_TOKEN` = la clé `github_pat_…` de l'étape 1
+  - `TELEGRAM_ALLOWED_USER_ID` = ton ID Telegram
+- Ouvre une fois `https://insta-relay.<ton-compte>.workers.dev/setup` → tu dois voir « ✅ Relais branché ».
+
+Envoie un lien au bot : il répond « ⏳ Reçu ! » tout de suite, puis le lien de la carte 1 à 2 min plus tard.
+
+## Avoir le fichier vidéo quand Instagram bloque
+
+Instagram demande parfois d'être connecté. Dans ce cas la carte est créée avec le lien et l'aperçu Instagram,
+mais sans le fichier, et le bot te le dit. Pour corriger :
+1. Connecte-toi à un **compte Instagram secondaire** dans Chrome ou Firefox (pas ton compte principal).
 2. Installe l'extension open source **Get cookies.txt LOCALLY**, va sur instagram.com, exporte les cookies.
 3. Colle tout le contenu du fichier dans un secret GitHub `IG_COOKIES`.
 
-Quand le bot répond « Instagram demande une connexion », refais l'export (les cookies expirent).
-
 ## Bon à savoir
 
-- **Notion gratuit = 5 Mo max par fichier.** Le bot compresse la vidéo automatiquement pour passer
-  (≈ 720p pour un reel de 45 s). Il détecte la limite tout seul : si tu passes en payant, il gardera la qualité d'origine (jusqu'à 20 Mo).
-- **Délai** : GitHub lance le bot toutes les 5 min, parfois un peu plus tard. Ce n'est pas instantané.
-- Un lien déjà présent dans la base n'est pas ajouté deux fois.
+- **Notion gratuit = 5 Mo max par fichier.** Le bot compresse la vidéo automatiquement (≈ 720p pour un reel de 45 s).
+  S'il passe sur un espace payant, il garde la qualité d'origine (jusqu'à 20 Mo).
+- Un lien déjà dans la base n'est pas ajouté deux fois.
 - Les noms de colonnes sont en haut de `bot.py` si tu en renommes une dans Notion.
+- Chaque lien utilise environ 1 minute de GitHub Actions (2 000 min gratuites par mois en repo privé).
 
-## Option : le faire tourner sur ton ordi (réponse instantanée)
+## Option : faire tourner le bot sur ton ordi
 
 ```bash
 pip install -r requirements.txt
@@ -48,6 +60,4 @@ cp .env.example .env        # puis remplis le .env
 python bot.py
 ```
 
-Dans le `.env`, mets `IG_COOKIES_FROM_BROWSER=chrome` (ou firefox, safari…) : le bot utilise ta session
-Instagram du navigateur. Ça marche seulement quand ton ordi est allumé ; Telegram garde les messages 24 h.
-Ne lance pas le mode local et GitHub en même temps (désactive le workflow dans l'onglet *Actions*).
+Ça débranche le relais tant que ça tourne. Pour le rebrancher ensuite, rouvre l'adresse `/setup` du relais.

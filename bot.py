@@ -12,6 +12,7 @@ Deux façons de le lancer :
                             (c'est ce que fait GitHub Actions toutes les 5 min)
 """
 
+import json
 import os
 import re
 import shutil
@@ -438,10 +439,6 @@ def check_config():
 def run(once):
     check_config()
     ctx = Context()
-    try:
-        tg("deleteWebhook")  # getUpdates ne marche pas si un webhook est actif
-    except Exception as e:
-        log("deleteWebhook :", e)
 
     try:
         me = tg("getMe")
@@ -449,6 +446,37 @@ def run(once):
     except Exception as e:
         log("getMe :", e)
     log("ID autorisé :", "oui" if ALLOWED_USER_IDS else "pas encore (le bot répondra ton ID)")
+
+    # Mode relais : le relais Cloudflare a transmis UN message via GitHub
+    update_json = os.environ.get("TELEGRAM_UPDATE", "").strip()
+    event_path = os.environ.get("GITHUB_EVENT_PATH")
+    if not update_json and event_path and Path(event_path).exists():
+        # lu depuis le fichier d'événement GitHub : le message n'apparaît pas dans les journaux
+        update_json = ((json.loads(Path(event_path).read_text()).get("inputs") or {}).get("update") or "").strip()
+    if update_json:
+        msg = json.loads(update_json).get("message")
+        if msg:
+            handle_message(msg, ctx)
+        log("Message du relais traité.")
+        return
+
+    # Mode « une passe » (lancement manuel) : on ne touche pas au relais s'il est actif
+    if once:
+        try:
+            hook = tg("getWebhookInfo").get("url")
+        except Exception:
+            hook = None
+        if hook:
+            log("Relais actif (" + hook.split("/")[2] + ") : les messages arrivent par lui, rien à faire.")
+            return
+    else:
+        try:
+            if tg("getWebhookInfo").get("url"):
+                log("⚠️ Le relais Cloudflare est désactivé tant que le mode local tourne.",
+                    "Pour le réactiver ensuite : ouvre https://<ton-relais>.workers.dev/setup")
+            tg("deleteWebhook")  # getUpdates ne marche pas si un webhook est actif
+        except Exception as e:
+            log("deleteWebhook :", e)
 
     offset = None
     log("Bot démarré", "(une passe)" if once else "(en continu, Ctrl+C pour arrêter)")
