@@ -1,0 +1,5 @@
+.env
+cookies.txt
+*.mp4
+__pycache__/
+.venv/

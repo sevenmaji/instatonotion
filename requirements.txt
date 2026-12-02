@@ -1,0 +1,3 @@
+requests>=2.31
+yt-dlp[default,curl-cffi]
+imageio-ffmpeg>=0.5

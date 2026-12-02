@@ -1,0 +1,47 @@
+name: Insta → Notion
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # toutes les 5 min (GitHub peut décaler de quelques minutes)
+  workflow_dispatch:         # bouton « Run workflow » pour lancer à la main
+
+concurrency:
+  group: insta-to-notion
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write   # pour garder le planning actif (voir dernière étape)
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer
+        run: pip install -U -r requirements.txt   # -U : toujours la dernière version de yt-dlp
+
+      - name: Traiter les liens reçus
+        run: python bot.py --once
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          TELEGRAM_ALLOWED_USER_ID: ${{ secrets.TELEGRAM_ALLOWED_USER_ID }}
+          IG_COOKIES: ${{ secrets.IG_COOKIES }}
+          NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
+
+      # GitHub met en pause les plannings d'un repo public sans activité depuis 60 jours.
+      # Cette étape le réactive à chaque passage.
+      - name: Garder le planning actif
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/bot.yml/enable"
